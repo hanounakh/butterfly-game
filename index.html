@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>لعبة الفراشات - 8 أشكال</title>
+    <style>
+        body { 
+            font-family: 'Segoe UI', Tahoma, sans-serif; 
+            background: #e8f5e9; margin: 0; padding: 20px; text-align: center;
+        }
+        h1 { color: #2e7d32; margin-bottom: 30px; }
+        
+        .game-container { 
+            display: flex; justify-content: center; gap: 40px; 
+            flex-wrap: wrap; max-width: 1200px; margin: 0 auto; 
+        }
+        
+        .targets-area { 
+            display: grid; 
+            grid-template-columns: repeat(3, 1fr); 
+            gap: 15px; 
+        }
+        
+        .target-box { 
+            background: white; border-radius: 15px; padding: 10px; 
+            display: flex; align-items: center; justify-content: center; 
+            width: 200px; height: 130px; box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+        }
+        
+        .butterfly-pair {
+            display: flex;
+            flex-direction: row-reverse; /* لضمان بقاء النصف الثابت يساراً بصرياً */
+            align-items: center;
+        }
+
+        .wing-img { height: 100px; width: auto; display: block; pointer-events: none; }
+        
+        .drop-zone { 
+            width: 80px; height: 100px; border: 2px dashed #ccc; 
+            border-radius: 10px; background: #fafafa;
+            display: flex; align-items: center; justify-content: center;
+        }
+        
+        .drop-zone.filled { 
+            border: none; background: transparent; 
+            margin-right: -10px; 
+            z-index: 2; 
+        }
+        
+        .drop-zone.hovered { background: #e0f2f1; border-color: #00897b; }
+
+        .draggables-area { 
+            background: rgba(255,255,255,0.6); border: 2px dashed #4caf50; 
+            padding: 20px; border-radius: 20px; width: 300px; 
+            display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px;
+        }
+        
+        .draggable-item { cursor: grab; transition: transform 0.2s; }
+        .draggable-item:active { cursor: grabbing; transform: scale(1.1); }
+        
+        #win-msg { display: none; font-size: 26px; color: #2e7d32; font-weight: bold; margin-top: 30px; }
+    </style>
+</head>
+<body>
+
+    <h1>🦋 أكمل نصف الفراشة الأيمن (8 فراشات) 🦋</h1>
+    
+    <div class="game-container">
+        <div class="targets-area" id="targets"></div>
+        <div class="draggables-area" id="draggables"></div>
+    </div>
+
+    <div id="win-msg">🎊 مذهل! اكتملت جميع الفراشات الثمانية بشكل صحيح! 🎊</div>
+
+    <script>
+        // المصفوفة المحدثة: استرجاع 4 وحذف 5
+        const butterflies = [
+            { id: 1, right: "https://i.postimg.cc/K4sPxkVs/right-png-1.png", left: "https://i.postimg.cc/Yjy6MGVb/left-png-1.png" },
+            { id: 2, right: "https://i.postimg.cc/wt0t2ndB/right-png-2.png", left: "https://i.postimg.cc/JyPyxSWR/left-png2.png" },
+            { id: 3, right: "https://i.postimg.cc/n98nG1Mb/right-png-3.png", left: "https://i.postimg.cc/XBMnkgqt/left-png-3.png" },
+            { id: 4, right: "https://i.postimg.cc/K19FHb4L/right-png-4.png", left: "https://i.postimg.cc/CRvYQ0dJ/left-png-4.png" },
+            { id: 6, right: "https://i.postimg.cc/BXpGj359/right-png-6.png", left: "https://i.postimg.cc/3dYTrNGQ/left-png-6.png" },
+            { id: 7, right: "https://i.postimg.cc/rzLmW84m/right-png-7.png", left: "https://i.postimg.cc/RJmj0pNc/left-png-7.png" },
+            { id: 8, right: "https://i.postimg.cc/Mn4ZGxxz/right-png-8.png", left: "https://i.postimg.cc/fVFWbZZW/left-png-8.png" },
+            { id: 9, right: "https://i.postimg.cc/zbwqpghN/right-png-9.png", left: "https://i.postimg.cc/LYFHzTJh/left-png-9.png" }
+        ];
+
+        const targetsContainer = document.getElementById('targets');
+        const draggablesContainer = document.getElementById('draggables');
+        let score = 0;
+
+        // إنشاء لوحة الأهداف
+        butterflies.forEach(bf => {
+            const box = document.createElement('div');
+            box.className = 'target-box';
+            box.innerHTML = `
+                <div class="butterfly-pair">
+                    <img src="${bf.left}" class="wing-img" style="order: 1;">
+                    <div class="drop-zone" data-id="${bf.id}" style="order: 2;"></div>
+                </div>`;
+            targetsContainer.appendChild(box);
+        });
+
+        // إنشاء قطع السحب (الأجنحة اليمنى)
+        [...butterflies].sort(() => Math.random() - 0.5).forEach(bf => {
+            const item = document.createElement('div');
+            item.className = 'draggable-item';
+            item.draggable = true;
+            item.dataset.id = bf.id;
+            item.innerHTML = `<img src="${bf.right}" class="wing-img">`;
+            item.addEventListener('dragstart', (e) => e.dataTransfer.setData('text', bf.id));
+            draggablesContainer.appendChild(item);
+        });
+
+        // منطق السحب والإفلات
+        document.querySelectorAll('.drop-zone').forEach(zone => {
+            zone.addEventListener('dragover', (e) => e.preventDefault());
+            zone.addEventListener('drop', (e) => {
+                const draggedId = e.dataTransfer.getData('text');
+                if (draggedId === zone.dataset.id) {
+                    const el = document.querySelector(`.draggable-item[data-id="${draggedId}"]`);
+                    zone.appendChild(el);
+                    zone.classList.add('filled');
+                    score++;
+                    if(score === butterflies.length) {
+                        document.getElementById('win-msg').style.display = 'block';
+                    }
+                }
+            });
+        });
+    </script>
+</body>
+</html>
